@@ -8,6 +8,7 @@
 /* ---------- 1 Einstellbares ---------- */
 // Minijob-Grenze pro Jahr in Euro. Neues Jahr = neue Zeile. Fehlt eins, gilt das letzte davor.
 const GRENZE = { 2025: 556, 2026: 603, 2027: 633 };
+const MONATE_VORAUS = 12;                         // so weit kannst du nach vorne blättern
 const PAUSEN = [0, 15, 30, 45, 60];               // Auswahl in Minuten
 const ARTEN = { arbeit: 'Arbeit', urlaub: 'Urlaub', krank: 'Krank', feiertag: 'Feiertag' };
 const VORGABE = { a: { von: '09:00', bis: '17:00', pause: 30 }, b: { von: '10:00', bis: '15:00', pause: 0 } };
@@ -49,6 +50,7 @@ const monatName = m => fmt(tag(m + '-01'), { month: 'long', year: 'numeric' });
 const std = min => (Math.round(min / 60 * 100) / 100 || 0).toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const std1 = min => (Math.round(min / 6) / 10 || 0).toLocaleString('de-DE', { maximumFractionDigits: 1 });
 const euro = ct => (ct / 100).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+const glatt = ct => (ct / 100).toLocaleString('de-DE', { minimumFractionDigits: Math.round(ct) % 100 ? 2 : 0, maximumFractionDigits: 2 });   // 136 statt 136,00
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const zahlAus = s => { const t = String(s).trim().replace(/[\s€]/g, ''); return t === '' ? NaN : Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t); };
 const summe = (l, f) => l.reduce((s, x) => s + f(x), 0);
@@ -87,7 +89,8 @@ function monatA(m) {
   const vor = s.vorMin && s.vorBis && s.vorBis.startsWith(m) ? s.vorMin : 0;
   return {
     min: summe(imMonat(eintraege('a'), m), e => e.min) + vor,
-    ct: Math.round(s.gehalt * tage / (letzter - erster + 1)) + summe(imMonat(D.auszahlungen, m), z => z.ct),
+    // Gehalt zählt erst, wenn der Monat angefangen hat
+    ct: (erster > heute() ? 0 : Math.round(s.gehalt * tage / (letzter - erster + 1))) + summe(imMonat(D.auszahlungen, m), z => z.ct),
   };
 }
 
@@ -115,13 +118,12 @@ const minAusCt = ct => D.set.b.lohn ? ct / D.set.b.lohn * 60 : 0;
 
 /* ---------- 5 Seiten ---------- */
 const $ = id => document.getElementById(id);
-let seite = 'start', monat = iso(heute()).slice(0, 7), offen = null;
+let seite = 'start', monat = iso(heute()).slice(0, 7), offen = null, ansicht = 'monate';
 
 function balken(ist, grenze) {
   const max = Math.max(ist, grenze, 1), p = x => (x / max * 100).toFixed(1) + '%', drueber = ist > grenze + .5;
   return `<div class="balken" role="img" aria-label="${std1(ist)} von ${std1(grenze)} Stunden">${drueber ? `<u style="width:100%"></u>` : ''}<i style="width:${p(Math.min(ist, grenze))}"></i>${drueber ? `<s style="left:${p(grenze)}"></s>` : ''}</div>`;
 }
-const plusText = min => Math.abs(min) < 1 ? 'genau im Soll' : min > 0 ? `<span class="zuviel">+${std1(min)} Std.</span>` : `−${std1(-min)} Std.`;
 
 function eintragZeile(e) {
   const zeit = e.art !== 'arbeit' ? ARTEN[e.art] : `${esc(e.von)}–${esc(e.bis)}${e.pause ? `, ${+e.pause} Min. Pause` : ''}`;
@@ -129,45 +131,83 @@ function eintragZeile(e) {
 }
 const innen = l => `<div class="innen">${l.length ? [...l].reverse().map(eintragZeile).join('') : '<p class="leer">Keine Einträge.</p>'}</div>`;
 
+// ----- Bausteine, die beide Jobs gleich benutzen -----
+const reihe = (links, rechts) => `<div class="unter"><span>${links}</span><span>${rechts}</span></div>`;
+const vonStd = (ist, grenze) => ist > grenze + .5 ? `<span class="zuviel">${std1(ist)} von ${std1(grenze)} Std.</span>` : `${std1(ist)} von ${std1(grenze)} Std.`;
+const zuvielText = (min, ct) => min >= 1 ? `<span class="zuviel">${std1(min)} Std.</span> = ${euro(ct)}` : min <= -1 ? `−${std1(-min)} Std.` : '0 Std.';
+
+// Aktueller Stand: Job a zählt pro Woche, Job b pro Monat (Minijob-Grenze)
+function stand(job) {
+  const jetzt = iso(heute()).slice(0, 7), monatKurz = fmt(tag(jetzt + '-01'), { month: 'long' });
+  if (job === 'a') {
+    const w = wochen().find(x => x.laeuft), min = plusKonto();
+    return { ist: w ? w.ist : 0, grenze: w ? w.soll : 0, zeit: !w ? 'Diese Woche' : w.block ? `${kurz(w.von)}–${kurz(w.bis)}` : 'Diese Woche', geldText: `Gehalt im ${monatKurz}`, geld: euro(monatA(jetzt).ct), min, ct: Math.max(0, min) / 60 * satzA() };
+  }
+  const m = monateB()[0], min = minAusCt(m.guthaben);
+  return { ist: m.min, grenze: minAusCt(m.grenze), zeit: monatKurz, geldText: `Geld im ${monatKurz}`, geld: `${glatt(m.gezahlt)} von ${glatt(m.grenze)} €`, min, ct: m.guthaben };
+}
+function kopfteil(job) {
+  const x = stand(job);
+  return `<h1>${esc(D.set[job].name)}</h1>
+    <div class="konto"><strong class="${x.min >= 1 ? 'zuviel' : ''}">${x.min <= -1 ? '−' : ''}${std1(Math.abs(x.min))} Std.</strong><p>${x.min >= 1 ? `zu viel gearbeitet, das sind ${euro(x.ct)} brutto` : x.min <= -1 ? 'im Minus' : 'zu viel gearbeitet, alles passt'}</p></div>
+    ${balken(x.ist, x.grenze)}${reihe(x.zeit, vonStd(x.ist, x.grenze))}${reihe(x.geldText, x.geld)}
+    <button class="haupt" data-a="neu" data-j="${job}">Eintragen</button>`;
+}
+// Eine aufklappbare Zeile, z. B. ein Monat oder eine Woche
+const gruppe = (key, erste, titel, klein, rechts, inhalt) => `<details data-k="${key}" ${offen === key || (!offen && erste) ? 'open' : ''}><summary class="zeile"><span>${titel}<small>${klein}</small></span><b>${rechts}</b></summary>${inhalt}</details>`;
+const wechsler = () => `<div class="chips wechsel">${[['monate', 'Monate'], ['wochen', 'Wochen']].map(([k, t]) => `<button data-a="ansicht" data-w="${k}" aria-pressed="${ansicht === k}">${t}</button>`).join('')}</div><p class="leise tipp">Zum Ändern oder Löschen auf einen Tag tippen.</p>`;
+const rechtsText = (min, zuviel) => `${std(min)} Std.${zuviel >= 1 ? `<small class="zuviel">${std1(zuviel)} zu viel</small>` : ''}`;
+const startZeile = () => `<button class="zeile" data-a="startwert"><span>Startwert<small>alles bis ${kurz(tag(D.set.a.vorBis))}</small></span><b>${std(D.set.a.vorMin)} Std.</b><em>Ändern</em></button>`;
+
+function listeA() {
+  const s = D.set.a, alle = eintraege('a');
+  const mitStart = (l, ja) => ja ? `<div class="innen">${[...l].reverse().map(eintragZeile).join('')}${startZeile()}</div>` : innen(l);
+  if (ansicht === 'wochen') return wochen().map((w, i) => gruppe('w' + w.von, !i, w.block ? 'Bisher' : 'KW ' + kw(w.von), `${kurz(w.von)}–${kurz(w.bis)} · Soll ${std1(w.soll)} Std.`,
+    `${std(w.ist)} Std.${w.plus >= 1 ? `<small class="zuviel">${std1(w.plus)} zu viel</small>` : w.laeuft && w.ist < w.soll ? `<small>noch ${std1(w.soll - w.ist)}</small>` : w.plus <= -1 ? `<small>${std1(-w.plus)} zu wenig</small>` : ''}`, mitStart(w.ein, w.block))).join('');
+  const jetzt = iso(heute()).slice(0, 7), ms = [];
+  for (let m = jetzt; m >= s.start.slice(0, 7); m = monatPlus(m, -1)) ms.push(m);
+  return ms.map((m, i) => { const x = monatA(m); return gruppe('m' + m, !i, monatName(m), `${euro(x.ct)} Gehalt`, rechtsText(x.min, 0), mitStart(imMonat(alle, m), s.vorMin && s.vorBis?.startsWith(m))); }).join('');
+}
+function listeB() {
+  const ms = monateB();
+  if (ansicht === 'monate') return ms.map((x, i) => gruppe('m' + x.m, !i, monatName(x.m), `${euro(x.gezahlt)} ausgezahlt${x.vorher >= 1 ? `, ${euro(Math.min(x.vorher, Math.max(0, x.grenze - x.ct)))} davon aus Guthaben` : ''}`, rechtsText(x.min, x.zuviel), innen(x.ein))).join('');
+  const alle = ms.flatMap(x => x.ein).sort((x, y) => x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : 0);
+  return [...new Set(alle.map(e => montag(tag(e.datum))))].sort((x, y) => y - x).map((m, i) => {
+    const ein = alle.filter(e => montag(tag(e.datum)) === m);
+    return gruppe('w' + m, !i, 'KW ' + kw(m), `${kurz(m)}–${kurz(m + 6)} · ${euro(summe(ein, e => e.min / 60 * e.lohn))}`, rechtsText(summe(ein, e => e.min), summe(ein, e => e.zuviel)), innen(ein));
+  }).join('');
+}
+
 const SEITEN = {
   start() {
-    const jetzt = iso(heute()).slice(0, 7), a = monatA(monat), b = monatB(monat), plus = plusKonto(), w = wochen().find(x => x.laeuft && tag(iso(heute())) >= x.von);
+    // offenCt: Geld, das du schon verdient, aber noch nicht bekommen hast
+    const jetzt = iso(heute()).slice(0, 7), a = monatA(monat), b = monatB(monat), offenCt = stand('a').ct + stand('b').ct;
     const alt = !D.beispiel && D.eintraege.length > 5 && (!D.backup || heute() - tag(D.backup) > 30);
     return `${alt ? `<div class="hinweis">Dein letztes Backup ist über 30 Tage her oder fehlt. <button data-a="backup">Backup machen</button></div>` : ''}
-    <div class="monat"><button data-a="monat" data-k="-1" aria-label="Monat zurück">‹</button><strong>${monatName(monat)}</strong><button data-a="monat" data-k="1" aria-label="Monat vor" ${monat >= jetzt ? 'disabled' : ''}>›</button></div>
-    <div class="summe"><div class="geld">${euro(a.ct + b.gezahlt)}</div><p class="leise">brutto in diesem Monat, beide Jobs</p></div>
+    <div class="monat"><button data-a="monat" data-k="-1" aria-label="Monat zurück">‹</button><strong>${monatName(monat)}</strong><button data-a="monat" data-k="1" aria-label="Monat vor" ${monat >= monatPlus(jetzt, MONATE_VORAUS) ? 'disabled' : ''}>›</button></div>
+    <div class="summe"><div class="geld">${euro(a.ct + b.gezahlt)}</div><p class="leise">brutto in diesem Monat, beide Jobs</p>${monat === jetzt && offenCt >= 1 ? `<p class="zuviel">+ ${euro(offenCt)} extra verdient, noch offen</p>` : ''}</div>
 
-    <section class="job a"><button class="kopf" data-a="seite" data-s="a"><b>${esc(D.set.a.name)}</b><span>›</span></button>
-      <div class="zahl"><strong>${std(a.min)} <small>Std.</small></strong><span>${euro(a.ct)}</span></div>
-      ${w && monat === jetzt && !w.block ? balken(w.ist, w.soll) + `<div class="unter"><span>Diese Woche ${std1(w.ist)} von ${std1(w.soll)}</span></div>` : ''}
-      <div class="unter"><span>Plusstunden insgesamt</span><span>${plusText(plus)}</span></div>
-      <button class="haupt" data-a="neu" data-j="a">Eintragen</button></section>
-
-    <section class="job b"><button class="kopf" data-a="seite" data-s="b"><b>${esc(D.set.b.name)}</b><span>›</span></button>
-      <div class="zahl"><strong>${std(b.min)} <small>Std.</small></strong><span>${euro(b.gezahlt)}</span></div>
-      ${balken(b.min, minAusCt(b.grenze))}
-      <div class="unter"><span>${std1(b.min)} von ${std1(minAusCt(b.grenze))} Std.</span>${b.zuviel >= 1 ? `<span class="zuviel">${std1(b.zuviel)} zu viel</span>` : `<span>noch ${std1(Math.max(0, minAusCt(b.grenze) - b.min))} frei</span>`}</div>
-      <button class="haupt" data-a="neu" data-j="b">Eintragen</button></section>`;
+    ${[['a', a.min, a.ct], ['b', b.min, b.gezahlt]].map(([j, min, ct]) => {
+      const x = stand(j);
+      return `<section class="job ${j}"><button class="kopf" data-a="seite" data-s="${j}"><b>${esc(D.set[j].name)}</b><span>›</span></button>
+      <div class="zahl"><strong>${std(min)} <small>Std.</small></strong><span>${euro(ct)}</span></div>
+      ${monat === jetzt ? balken(x.ist, x.grenze) + reihe(x.zeit, vonStd(x.ist, x.grenze)) + reihe('Zu viel', zuvielText(x.min, x.ct)) : ''}
+      <button class="haupt" data-a="neu" data-j="${j}">Eintragen</button></section>`;
+    }).join('')}`;
   },
 
   a() {
-    const plus = plusKonto(), ws = wochen(), monate = [...new Set([iso(heute()).slice(0, 7), ...eintraege('a').map(e => e.datum.slice(0, 7)), ...(D.set.a.vorMin && D.set.a.vorBis ? [D.set.a.vorBis.slice(0, 7)] : [])])].sort().reverse();
-    return `<div class="a"><h1>${esc(D.set.a.name)}</h1>
-    <div class="konto"><strong class="${plus >= 1 ? 'zuviel' : ''}">${plus < 0 ? '−' : ''}${std1(Math.abs(plus))} Std.</strong><p>${plus >= 1 ? `zu viel gearbeitet, das sind ${euro(plus / 60 * satzA())} brutto` : plus <= -1 ? 'im Minus' : 'genau im Soll'}</p></div>
-    <button class="haupt" data-a="neu" data-j="a">Eintragen</button>
-    ${plus >= 1 ? '<button class="neben" data-a="auszahlen">Plusstunden wurden ausgezahlt</button><p class="leise" style="margin-top:10px">Nimmst du dafür frei, musst du nichts tun: Die Woche hat dann weniger Stunden und das Plus sinkt von selbst.</p>' : ''}
-    <h2>Wochen</h2><p class="leise tipp">Tippe auf eine Woche und dann auf einen Tag, um ihn zu ändern oder zu löschen.</p><div class="liste">${ws.length ? ws.map(w => `<details data-k="w${w.von}" ${offen === 'w' + w.von || (!offen && w === ws[0]) ? 'open' : ''}><summary class="zeile"><span>${w.block ? 'Bisher' : 'KW ' + kw(w.von)}${w.laeuft ? ', läuft noch' : ''}<small>${kurz(w.von)}–${kurz(w.bis)} · ${std1(w.ist)} von ${std1(w.soll)} Std.</small></span><b>${w.laeuft && w.ist < w.soll ? `<small>noch ${std1(w.soll - w.ist)}</small>` : plusText(w.plus)}</b></summary>${w.block ? `<div class="innen">${[...w.ein].reverse().map(eintragZeile).join('')}<button class="zeile" data-a="startwert"><span>Startwert<small>alles bis ${kurz(tag(D.set.a.vorBis))}</small></span><b>${std(D.set.a.vorMin)} Std.</b><em>Ändern</em></button></div>` : innen(w.ein)}</details>`).join('') : '<p class="leer">Dein Vertrag hat noch nicht angefangen.</p>'}</div>
-    <h2>Monate</h2><div class="liste">${monate.map(m => { const x = monatA(m); return `<div class="zeile"><span>${monatName(m)}<small>${euro(x.ct)} brutto</small></span><b>${std(x.min)} Std.</b></div>`; }).join('')}</div>
-    ${D.auszahlungen.length ? `<h2>Ausgezahlte Plusstunden</h2><div class="liste">${D.auszahlungen.map(z => `<div class="zeile"><span>${lang(tag(z.datum))}<small>${std1(z.min)} Std., ${euro(z.ct)}</small></span><button class="rot" data-a="ausz-weg" data-id="${esc(z.id)}">Löschen</button></div>`).join('')}</div>` : ''}</div>`;
+    const plus = plusKonto();
+    return `<div class="a">${kopfteil('a')}
+    ${wechsler()}<div class="liste">${listeA() || '<p class="leer">Dein Vertrag hat noch nicht angefangen.</p>'}</div>
+    ${plus >= 1 || D.auszahlungen.length ? '<h2>Auszahlung</h2>' : ''}
+    ${plus >= 1 ? '<p class="leise">Nimmst du für Plusstunden frei, musst du nichts tun, das Plus sinkt von selbst.</p><button class="neben" data-a="auszahlen">Plusstunden wurden ausgezahlt</button>' : ''}
+    ${D.auszahlungen.length ? `<div class="liste" style="margin-top:12px">${D.auszahlungen.map(z => `<div class="zeile"><span>${lang(tag(z.datum))}<small>${std1(z.min)} Std., ${euro(z.ct)}</small></span><button class="rot" data-a="ausz-weg" data-id="${esc(z.id)}">Löschen</button></div>`).join('')}</div>` : ''}</div>`;
   },
 
   b() {
-    const ms = monateB(), jetzt = ms[0], g = jetzt.guthaben;
-    return `<div class="b"><h1>${esc(D.set.b.name)}</h1>
-    <div class="konto"><strong class="${g >= 1 ? 'zuviel' : ''}">${std1(minAusCt(g))} Std.</strong><p>${g >= 1 ? `zu viel, ${euro(g)} sind noch offen` : 'zu viel, alles passt in die Grenze'}</p></div>
-    ${balken(jetzt.min, minAusCt(jetzt.grenze))}<div class="unter"><span>${monatName(jetzt.m)}: ${std1(jetzt.min)} von ${std1(minAusCt(jetzt.grenze))} Std.</span><span>${euro(jetzt.grenze)}</span></div>
-    <button class="haupt" data-a="neu" data-j="b">Eintragen</button>
-    <h2>Monate</h2><p class="leise tipp">Tippe auf einen Monat und dann auf einen Tag, um ihn zu ändern oder zu löschen.</p><div class="liste">${ms.map(x => `<details data-k="m${x.m}" ${offen === 'm' + x.m || (!offen && x === jetzt) ? 'open' : ''}><summary class="zeile"><span>${monatName(x.m)}<small>${euro(x.gezahlt)} ausgezahlt${x.vorher >= 1 ? `, ${euro(Math.min(x.vorher, Math.max(0, x.grenze - x.ct)))} davon aus Guthaben` : ''}</small></span><b>${std(x.min)} Std.${x.zuviel >= 1 ? `<small class="zuviel">${std1(x.zuviel)} zu viel</small>` : ''}</b></summary>${innen(x.ein)}</details>`).join('')}</div></div>`;
+    return `<div class="b">${kopfteil('b')}
+    ${wechsler()}<div class="liste">${listeB() || '<p class="leer">Noch keine Einträge.</p>'}</div></div>`;
   },
 
   mehr() {
@@ -436,6 +476,7 @@ const AKTION = {
     });
   },
   seite(d) { seite = d.s; offen = null; zeige(); scrollTo(0, 0); },
+  ansicht(d) { ansicht = d.w; offen = null; zeige(); },
   monat(d) { monat = monatPlus(monat, +d.k); zeige(); },
   neu(d) { oeffne(d.j); },
   aendern(d) { oeffne(null, D.eintraege.find(e => e.id === d.id)); },

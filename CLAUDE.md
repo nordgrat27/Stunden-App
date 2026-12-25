@@ -16,5 +16,11 @@ Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTM
 - Job a (festes Gehalt): Soll je Woche, angebrochene Wochen anteilig nach Kalendertagen. Minus zählt erst nach Wochenende, Plus sofort. Startwert (`vorMin` bis `vorBis`) ist ein Block bis zum Sonntag jener Woche. Gehalt anteilig nach Kalendertagen.
 - Job b (Minijob): Grenze pro Jahr in `GRENZE`. Was drüber liegt, wird Guthaben und füllt den nächsten Monat auf. Jeder Eintrag merkt sich seinen Stundenlohn.
 
+- Übersicht: große Zahl = Gehalt + ausgezahlte Skischule im Monat; „noch offen“ = Wert der Plusstunden + Guthaben Job b. Kommende Monate zeigen 0, bis sie anfangen.
+- iPhone: Dateiauswahl muss fest im DOM hängen, sonst kommt kein `change`-Ereignis.
+
+## Online
+GitHub Pages, Branch `main`. Commit + Push = live. Alles im Repository ist öffentlich.
+
 ## Testen
 `python3 -m http.server` im Ordner, dann http://localhost:8000

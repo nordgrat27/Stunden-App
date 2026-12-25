@@ -62,7 +62,9 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .zeile>span{flex:1}.zeile small{display:block;color:var(--leise);font-size:14px}
 .zeile>b{font-weight:600;text-align:right}
 .zeile em{font-style:normal;font-size:14px;color:var(--f);text-decoration:underline;text-underline-offset:3px}
-.tipp{margin:-4px 0 10px}
+.tipp{margin:10px 0}
+.chips.wechsel{margin-top:30px}
+.unter span:last-child{text-align:right}
 .innen{background:var(--bg);margin:0 8px 8px;border-radius:12px}
 .innen .zeile+.zeile{border-top:1px solid var(--feld)}
 .leer{padding:18px 16px;color:var(--leise)}
