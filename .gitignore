@@ -1,0 +1,5 @@
+# Backups und Stundenlisten nie hochladen
+stunden-backup*
+*.csv
+desktop.ini
+Thumbs.db

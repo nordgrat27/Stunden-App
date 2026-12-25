@@ -1,0 +1,20 @@
+# Meine Stunden – Web-App (PWA) fürs iPhone
+Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTML, CSS, JS. Sprache im Code: Deutsch.
+
+## Dateien
+- `index.html` Gerüst + Sicherheits-Sperre (CSP) · `style.css` Aussehen, Farben ganz oben · `app.js` alles andere (7 Abschnitte)
+- `sw.js` offline · `manifest.webmanifest`, `icon-*.png` Home-Bildschirm
+
+## Feste Regeln
+- Privatsphäre: keine fremden Skripte, kein Tracking, kein Server. CSP nicht lockern. Keine persönlichen Daten (Gehalt, Firmennamen) in den Code.
+- Daten liegen in localStorage unter `stunden-app-v1`. Format ändern = alte Daten umwandeln, nie verwerfen.
+- Backups sind mit Passwort verschlüsselt (AES-GCM, PBKDF2). Passwort nie speichern. `RUNDEN` nicht ändern, sonst gehen alte Backups nicht mehr auf.
+- Zeit intern in Minuten, Geld in Cent.
+- Einfach halten: Eintragen in zwei Tipps, beide Jobs getrennt.
+
+## Rechenregeln
+- Job a (festes Gehalt): Soll je Woche, angebrochene Wochen anteilig nach Kalendertagen. Minus zählt erst nach Wochenende, Plus sofort. Startwert (`vorMin` bis `vorBis`) ist ein Block bis zum Sonntag jener Woche. Gehalt anteilig nach Kalendertagen.
+- Job b (Minijob): Grenze pro Jahr in `GRENZE`. Was drüber liegt, wird Guthaben und füllt den nächsten Monat auf. Jeder Eintrag merkt sich seinen Stundenlohn.
+
+## Testen
+`python3 -m http.server` im Ordner, dann http://localhost:8000

@@ -1,0 +1,96 @@
+/* FARBEN – hier kannst du das Aussehen ändern (erster Wert hell, zweiter dunkel) */
+:root{
+  color-scheme:dark;
+  --bg:light-dark(#f4f3f0,#15171b);
+  --flaeche:light-dark(#ffffff,#1e2127);
+  --feld:light-dark(#e8e6e1,#2a2e36);
+  --text:light-dark(#1b1c1f,#f1f0ec);
+  --leise:light-dark(#5f6168,#a2a5ad);
+  --a:light-dark(#8a5a17,#e3b983);   /* Job 1 */
+  --b:light-dark(#22627f,#96c6de);   /* Job 2 */
+  --plus:light-dark(#b8401f,#ff8d6b); /* zu viel */
+  --auf:light-dark(#ffffff,#15171b);  /* Text auf Knöpfen */
+}
+:root[data-modus=hell]{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 18px calc(108px + env(safe-area-inset-bottom,0px))}
+h1{font-size:30px;line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
+h2{font-size:18px;margin:30px 0 10px}
+p{margin:0}.leise{color:var(--leise);font-size:14px}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;min-height:44px;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--b);outline-offset:2px}
+.a{--f:var(--a)}.b{--f:var(--b)}
+
+.monat{display:flex;align-items:center;justify-content:space-between;margin:0 -8px 10px}
+.monat button{width:44px;font-size:26px;color:var(--leise)}.monat button:disabled{opacity:.25}
+.monat strong{font-size:17px;font-weight:600}
+.geld{font-size:clamp(44px,14vw,58px);font-weight:650;line-height:1;letter-spacing:-.04em}
+.summe{margin-bottom:26px}.summe p{margin-top:8px}
+
+.job{background:var(--flaeche);border-radius:20px;padding:18px;margin-bottom:14px}
+.kopf{display:flex;align-items:center;gap:12px;width:100%;text-align:left}
+.kopf b{flex:1;font-size:17px;color:var(--f);overflow-wrap:anywhere}
+.kopf span{color:var(--leise)}
+.zahl{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 14px}
+.zahl strong{font-size:36px;line-height:1.1;letter-spacing:-.03em;font-weight:650}
+.zahl small{font-size:17px;font-weight:500;letter-spacing:0;color:var(--leise)}
+.zahl span{font-size:17px}
+.haupt{width:100%;min-height:52px;border-radius:14px;background:var(--f,var(--text));color:var(--auf);font-weight:650;margin-top:16px}
+.haupt:active,.neben:active{opacity:.75}.haupt:disabled{opacity:.4}
+.neben{width:100%;border-radius:14px;background:var(--feld);font-weight:550;margin-top:10px;padding:0 14px}
+
+/* Balken: läuft über die Grenze hinaus, der gestreifte Teil ist zu viel */
+.balken{position:relative;height:14px;border-radius:7px;background:var(--feld);overflow:hidden}
+.balken i{position:absolute;inset:0 auto 0 0;background:var(--f)}
+.balken u{position:absolute;inset:0 auto 0 0;background:repeating-linear-gradient(115deg,var(--plus) 0 5px,transparent 5px 9px)}
+.balken s{position:absolute;inset:0 auto;width:3px;margin-left:-1px;background:var(--text)}
+.unter{display:flex;justify-content:space-between;gap:12px;margin-top:8px;font-size:14px;color:var(--leise)}
+.zuviel{color:var(--plus);font-weight:600}
+
+.konto{margin-bottom:22px}
+.konto strong{display:block;font-size:clamp(44px,14vw,58px);line-height:1;letter-spacing:-.04em;font-weight:650}
+.konto p{margin-top:8px}
+
+.liste{background:var(--flaeche);border-radius:16px;overflow:hidden}
+.liste>*+*{border-top:1px solid var(--feld)}
+summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:none}
+.zeile{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;padding:9px 16px;text-align:left}
+.zeile>span{flex:1}.zeile small{display:block;color:var(--leise);font-size:14px}
+.zeile>b{font-weight:600;text-align:right}
+.zeile em{font-style:normal;font-size:14px;color:var(--f);text-decoration:underline;text-underline-offset:3px}
+.tipp{margin:-4px 0 10px}
+.innen{background:var(--bg);margin:0 8px 8px;border-radius:12px}
+.innen .zeile+.zeile{border-top:1px solid var(--feld)}
+.leer{padding:18px 16px;color:var(--leise)}
+
+nav{position:fixed;inset:auto 0 0;display:flex;justify-content:center;background:var(--flaeche);border-top:1px solid var(--feld);padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px))}
+nav button{flex:1;max-width:140px;min-height:50px;font-size:14px;color:var(--leise);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+nav button[aria-current]{color:var(--f,var(--text));font-weight:650}
+
+#sheet{position:fixed;inset:0;z-index:5;background:#0009;display:flex;align-items:flex-end;justify-content:center}
+#sheet form{width:100%;max-width:560px;max-height:94%;overflow:auto;background:var(--flaeche);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom,0px));animation:hoch .2s ease-out}
+@keyframes hoch{from{transform:translateY(40px);opacity:0}}
+.titel{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.titel b{font-size:21px;color:var(--f)}.titel button{color:var(--leise);padding:0 4px}
+label,.lab{display:block;font-size:14px;color:var(--leise);margin-top:14px}
+input{display:block;width:100%;height:50px;border:0;border-radius:12px;background:var(--feld);padding:0 13px;margin-top:6px;font-size:17px;color:var(--text);-webkit-appearance:none;appearance:none;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+input::placeholder{color:var(--leise);opacity:.75}
+.zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chips{display:flex;gap:6px;margin-top:6px}
+.chips button{flex:1;border-radius:12px;background:var(--feld);font-size:15px;padding:0 4px}
+.chips button[aria-pressed=true]{background:var(--f);color:var(--auf);font-weight:650}
+.fehler{color:var(--plus);font-size:14px;margin-top:12px;min-height:20px}
+.rot{color:var(--plus)}
+
+#toast{position:fixed;z-index:9;left:18px;right:18px;bottom:calc(78px + env(safe-area-inset-bottom,0px));max-width:524px;margin:auto;background:var(--text);color:var(--bg);border-radius:14px;padding:4px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px}
+#toast button{font-weight:700;padding:0 6px}
+.hinweis{background:var(--feld);border-radius:14px;padding:12px 14px;margin-bottom:18px;font-size:14px}
+.zeile small.zuviel{color:var(--plus)}
+.hinweis button{min-height:0;padding:6px 0;margin:-6px 0;font-weight:650;text-decoration:underline}
+textarea{width:100%;height:120px;margin-top:10px;border:0;border-radius:12px;background:var(--feld);color:var(--text);padding:12px;font-size:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
