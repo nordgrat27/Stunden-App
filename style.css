@@ -97,3 +97,8 @@ input::placeholder{color:var(--leise);opacity:.75}
 textarea{width:100%;height:120px;margin-top:10px;border:0;border-radius:12px;background:var(--feld);color:var(--text);padding:12px;font-size:16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .versteckt{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;margin:0;opacity:0;pointer-events:none}
+.kopfzeile{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:-6px 0 14px}
+.kopfzeile h1{margin:0;overflow-wrap:anywhere}
+.kopfzeile button{flex:none;width:44px;margin-right:-9px;display:grid;place-items:center;color:var(--leise)}
+.zurueck{color:var(--leise);margin:-6px 0 2px;padding-right:12px}
+.abstand{margin-top:14px}

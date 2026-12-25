@@ -119,6 +119,7 @@ const minAusCt = ct => D.set.b.lohn ? ct / D.set.b.lohn * 60 : 0;
 /* ---------- 5 Seiten ---------- */
 const $ = id => document.getElementById(id);
 let seite = 'start', monat = iso(heute()).slice(0, 7), offen = null, ansicht = 'monate';
+let punkt = null, zurueckZu = 'start';   // offener Punkt in den Einstellungen, Seite davor
 
 function balken(ist, grenze) {
   const max = Math.max(ist, grenze, 1), p = x => (x / max * 100).toFixed(1) + '%', drueber = ist > grenze + .5;
@@ -136,6 +137,11 @@ const reihe = (links, rechts) => `<div class="unter"><span>${links}</span><span>
 const vonStd = (ist, grenze) => ist > grenze + .5 ? `<span class="zuviel">${std1(ist)} von ${std1(grenze)} Std.</span>` : `${std1(ist)} von ${std1(grenze)} Std.`;
 const zuvielText = (min, ct) => min >= 1 ? `<span class="zuviel">${std1(min)} Std.</span> = ${euro(ct)}` : min <= -1 ? `−${std1(-min)} Std.` : '0 Std.';
 
+// Titelzeile mit Zahnrad
+const ZAHNRAD = '<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>';
+const titelzeile = t => `<div class="kopfzeile"><h1>${esc(t)}</h1><button data-a="zahnrad" aria-label="Einstellungen">${ZAHNRAD}</button></div>`;
+const zurueckzeile = (t, wohin) => `<button class="zurueck" data-a="zurueck">‹ ${esc(wohin)}</button><h1>${esc(t)}</h1>`;
+
 // Aktueller Stand: Job a zählt pro Woche, Job b pro Monat (Minijob-Grenze)
 function stand(job) {
   const jetzt = iso(heute()).slice(0, 7), monatKurz = fmt(tag(jetzt + '-01'), { month: 'long' });
@@ -148,7 +154,7 @@ function stand(job) {
 }
 function kopfteil(job) {
   const x = stand(job);
-  return `<h1>${esc(D.set[job].name)}</h1>
+  return `${titelzeile(D.set[job].name)}
     <div class="konto"><strong class="${x.min >= 1 ? 'zuviel' : ''}">${x.min <= -1 ? '−' : ''}${std1(Math.abs(x.min))} Std.</strong><p>${x.min >= 1 ? `zu viel gearbeitet, das sind ${euro(x.ct)} brutto` : x.min <= -1 ? 'im Minus' : 'zu viel gearbeitet, alles passt'}</p></div>
     ${balken(x.ist, x.grenze)}${reihe(x.zeit, vonStd(x.ist, x.grenze))}${reihe(x.geldText, x.geld)}
     <button class="haupt" data-a="neu" data-j="${job}">Eintragen</button>`;
@@ -178,12 +184,44 @@ function listeB() {
   }).join('');
 }
 
+// Punkte in den Einstellungen. Neuer Punkt = neuer Block hier.
+const PUNKTE = {
+  backup: {
+    titel: 'Backup',
+    klein: () => D.backup ? `Zuletzt ${D.backupNr ? `Nr. ${D.backupNr}, ` : ''}${lang(tag(D.backup))}` : 'Noch keins gemacht',
+    inhalt: () => `<p class="leise">Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie weg, außer du hast ein Backup. Es wird mit deinem Passwort verschlüsselt.</p>
+      <button class="neben" data-a="backup">Backup machen</button><button class="neben" data-a="laden">Backup laden</button>
+      <p class="leise abstand">Zuletzt erstellt: ${D.backup ? (D.backupNr ? `Nr. ${D.backupNr}, ` : '') + lang(tag(D.backup)) : 'noch keins'}</p>`,
+  },
+  jobs: { titel: 'Jobs und Gehalt', klein: () => `${D.set.a.name}, ${D.set.b.name}`, inhalt: () => formular() },
+  liste: {
+    titel: 'Stundenliste teilen',
+    klein: () => 'Als Tabelle für Excel',
+    inhalt: () => {
+      const jetzt = iso(heute()).slice(0, 7), erster = [jetzt, D.set.a.start.slice(0, 7), ...D.eintraege.map(e => e.datum.slice(0, 7))].sort()[0], ms = [];
+      for (let m = jetzt; m >= erster; m = monatPlus(m, -1)) ms.push(m);
+      return `<p class="leise">Such dir einen Monat aus. Die Liste ist nicht verschlüsselt und enthält nur Stunden, kein Geld.</p>
+      <div class="liste abstand">${ms.map(m => `<button class="zeile" data-a="liste" data-m="${m}"><span>${monatName(m)}</span><b class="leise">${std(monatA(m).min + monatB(m).min)} Std.</b></button>`).join('')}</div>`;
+    },
+  },
+  aussehen: {
+    titel: 'Aussehen',
+    klein: () => D.modus === 'hell' ? 'Hell' : 'Dunkel',
+    inhalt: () => `<div class="chips">${[['dunkel', 'Dunkel'], ['hell', 'Hell']].map(([k, t]) => `<button data-a="modus" data-m="${k}" aria-pressed="${(D.modus === 'hell') === (k === 'hell')}" style="--f:var(--text)">${t}</button>`).join('')}</div>`,
+  },
+  loeschen: {
+    titel: 'Daten löschen',
+    klein: () => 'App komplett zurücksetzen',
+    inhalt: () => '<p class="leise">Löscht alle Einträge und Einstellungen auf diesem Gerät. Mach vorher ein Backup, wenn du sie behalten willst.</p><button class="neben rot" data-a="reset">Alle Daten löschen</button>',
+  },
+};
+
 const SEITEN = {
   start() {
     // offenCt: Geld, das du schon verdient, aber noch nicht bekommen hast
     const jetzt = iso(heute()).slice(0, 7), a = monatA(monat), b = monatB(monat), offenCt = stand('a').ct + stand('b').ct;
     const alt = !D.beispiel && D.eintraege.length > 5 && (!D.backup || heute() - tag(D.backup) > 30);
-    return `${alt ? `<div class="hinweis">Dein letztes Backup ist über 30 Tage her oder fehlt. <button data-a="backup">Backup machen</button></div>` : ''}
+    return `${titelzeile('Übersicht')}${alt ? `<div class="hinweis">Dein letztes Backup ist über 30 Tage her oder fehlt. <button data-a="backup">Backup machen</button></div>` : ''}
     <div class="monat"><button data-a="monat" data-k="-1" aria-label="Monat zurück">‹</button><strong>${monatName(monat)}</strong><button data-a="monat" data-k="1" aria-label="Monat vor" ${monat >= monatPlus(jetzt, MONATE_VORAUS) ? 'disabled' : ''}>›</button></div>
     <div class="summe"><div class="geld">${euro(a.ct + b.gezahlt)}</div><p class="leise">brutto in diesem Monat, beide Jobs</p>${monat === jetzt && offenCt >= 1 ? `<p class="zuviel">+ ${euro(offenCt)} extra verdient, noch offen</p>` : ''}</div>
 
@@ -210,17 +248,10 @@ const SEITEN = {
     ${wechsler()}<div class="liste">${listeB() || '<p class="leer">Noch keine Einträge.</p>'}</div></div>`;
   },
 
-  mehr() {
-    return `<h1>Mehr</h1>
-    <h2>Teilen und sichern</h2>
-    <p class="leise">Deine Daten liegen nur auf diesem Gerät. Löschst du die App, sind sie weg, außer du hast ein Backup. Das Backup wird mit deinem Passwort verschlüsselt, die Stundenliste nicht.</p>
-    <button class="neben" data-a="liste">Stundenliste ${monatName(monat)} teilen</button>
-    <button class="neben" data-a="backup">Backup machen</button>
-    <button class="neben" data-a="laden">Backup laden</button>
-    <p class="leise" style="margin-top:8px">Zuletzt erstellt: ${D.backup ? (D.backupNr ? `Nr. ${D.backupNr}, ` : '') + lang(tag(D.backup)) : 'noch keins'}</p>
-    <h2>Aussehen</h2><div class="chips"><button data-a="modus" data-m="dunkel" aria-pressed="${D.modus !== 'hell'}" style="--f:var(--text)">Dunkel</button><button data-a="modus" data-m="hell" aria-pressed="${D.modus === 'hell'}" style="--f:var(--text)">Hell</button></div>
-    ${formular()}
-    <h2>Alles löschen</h2><button class="neben rot" data-a="reset">Alle Daten löschen</button>`;
+  einst() {
+    if (punkt) return zurueckzeile(PUNKTE[punkt].titel, 'Einstellungen') + PUNKTE[punkt].inhalt();
+    return zurueckzeile('Einstellungen', { start: 'Übersicht', a: D.set.a.name, b: D.set.b.name }[zurueckZu])
+      + `<div class="liste">${Object.entries(PUNKTE).map(([k, x]) => `<button class="zeile" data-a="punkt" data-u="${k}"><span>${x.titel}<small>${esc(x.klein())}</small></span><b class="leise">›</b></button>`).join('')}</div>`;
   },
 
   einrichten() {
@@ -251,7 +282,7 @@ function zeige() {
   const bsp = D.beispiel ? '<div class="hinweis">Das sind Beispieldaten. <button data-a="reset-jetzt">Löschen und selbst einrichten</button></div>' : '';
   $('seite').innerHTML = test + bsp + SEITEN[s]();
   $('nav').hidden = !D.set;
-  if (D.set) $('nav').innerHTML = [['start', 'Übersicht', ''], ['a', D.set.a.name, 'a'], ['b', D.set.b.name, 'b'], ['mehr', 'Mehr', '']]
+  if (D.set) $('nav').innerHTML = [['start', 'Übersicht', ''], ['a', D.set.a.name, 'a'], ['b', D.set.b.name, 'b']]
     .map(([k, n, c]) => `<button class="${c}" data-a="seite" data-s="${k}" ${seite === k ? 'aria-current="page"' : ''}>${esc(n)}</button>`).join('');
 }
 
@@ -476,6 +507,9 @@ const AKTION = {
     });
   },
   seite(d) { seite = d.s; offen = null; zeige(); scrollTo(0, 0); },
+  zahnrad() { zurueckZu = seite; seite = 'einst'; punkt = null; zeige(); scrollTo(0, 0); },
+  punkt(d) { punkt = d.u; zeige(); scrollTo(0, 0); },
+  zurueck() { if (punkt) punkt = null; else { seite = zurueckZu; offen = null; } zeige(); scrollTo(0, 0); },
   ansicht(d) { ansicht = d.w; offen = null; zeige(); },
   monat(d) { monat = monatPlus(monat, +d.k); zeige(); },
   neu(d) { oeffne(d.j); },
@@ -491,7 +525,7 @@ const AKTION = {
   'ausz-weg'(d) { entferne('auszahlungen', d.id); },
   modus(d) { D.modus = d.m; sichern(); zeige(); },
   backup() { passwortSheet(true); },
-  liste() { gibDatei(`stunden-${monat}.csv`, csv(monat), 'text/csv'); },
+  liste(d) { gibDatei(`stunden-${d.m}.csv`, csv(d.m), 'text/csv'); },
   laden: ladeBackup,
   beispiel,
   'reset-jetzt'() { D = leer(); seite = 'start'; sichern(); zeige(); scrollTo(0, 0); },
@@ -525,7 +559,7 @@ document.addEventListener('submit', ev => {
 let letzterTag = heute();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || heute() === letzterTag) return;
-  letzterTag = heute(); monat = iso(letzterTag).slice(0, 7); if ($('sheet').hidden && seite !== 'mehr') zeige();
+  letzterTag = heute(); monat = iso(letzterTag).slice(0, 7); if ($('sheet').hidden && seite !== 'einst') zeige();
 });
 
 zeige();
