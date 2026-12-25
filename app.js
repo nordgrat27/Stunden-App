@@ -363,16 +363,21 @@ function uebernimm(text) {
     toast('Backup geladen', () => { D = alt; sichern(); zeige(); });
   } catch (e) { toast('Das ist kein gültiges Backup.'); }
 }
-function ladeBackup() {
-  const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
-  i.onchange = async () => {
-    try {
-      const text = await i.files[0].text(), x = JSON.parse(text);
-      if (x.verschluesselt) { gesperrt = x; passwortSheet(false); } else uebernimm(text);
-    } catch (e) { toast('Das ist kein gültiges Backup.'); }
-  };
-  i.click();
-}
+// Die Dateiauswahl muss fest in der Seite hängen. Sonst vergisst das iPhone sie, bevor die Datei gewählt ist.
+const wahl = document.createElement('input');
+wahl.type = 'file'; wahl.accept = '.json,application/json'; wahl.className = 'versteckt'; wahl.tabIndex = -1;
+wahl.setAttribute('aria-hidden', 'true');
+document.body.append(wahl);
+wahl.addEventListener('change', async () => {
+  const datei = wahl.files[0];
+  if (!datei) return;
+  try {
+    const text = await datei.text(), x = JSON.parse(text);
+    if (x.verschluesselt) { gesperrt = x; passwortSheet(false); } else uebernimm(text);
+  } catch (e) { toast('Die Datei lässt sich nicht lesen oder ist kein Backup.'); }
+  wahl.value = '';   // damit dieselbe Datei nochmal gewählt werden kann
+});
+function ladeBackup() { wahl.value = ''; wahl.click(); }
 function beispiel() {
   const h = heute(), mo = montag(h), d = leer(), rein = (job, t, von, bis, pause) => { if (t <= h) d.eintraege.push({ id: neuId(), job, art: 'arbeit', datum: iso(t), von, bis, pause, min: minuten(bis) - minuten(von) - pause, ...(job === 'b' ? { lohn: 1500 } : {}) }); };
   d.set = { a: { name: 'Laden', soll: 24, gehalt: 150000, start: iso(mo - 28), ende: '', vorMin: 0, vorBis: '' }, b: { name: 'Skischule', lohn: 1500 } };
