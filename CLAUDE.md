@@ -23,7 +23,7 @@ Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTM
 - `D.stempel` = Schalter pro Job. An: Start/Pause/Stopp, aus: Eintragen von Hand. `D.uhr` = laufende Uhr, nur Uhrzeiten in Minuten seit Mitternacht (App darf zu sein).
 - `D.plan` = geplante Schichten, eine pro Job und Tag. Sie zählen nie bei Stunden oder Geld, erst ein Eintrag zählt.
 - Uhr über Mitternacht: nie raten, nach dem Ende fragen.
-- Erinnerung geht nur über den iPhone-Kalender (.ics mit Alarm), weil Mitteilungen einen Server bräuchten.
+- Übersicht zeigt oben nur eine Karte (Uhr, vergessene, heutige oder nächste Schicht) und pro Job einen Knopf. Seltenes steht auf der Job-Seite unter „Mehr“. So lassen, sonst wird es unübersichtlich.
 - Stunden immer als h:mm zeigen (`std`), Eingabefelder nehmen 8:43 und 8,72.
 
 ## Stundenzettel (PDF)

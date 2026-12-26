@@ -10,7 +10,6 @@
 const GRENZE = { 2025: 556, 2026: 603, 2027: 633 };
 const MONATE_VORAUS = 12;                         // so weit kannst du nach vorne blättern
 const PAUSEN = [0, 15, 30, 45, 60];               // Schnellauswahl in Minuten
-const ERINNERUNG = 20;                           // Uhrzeit am Abend vorher, für den iPhone-Kalender
 const ARTEN = { arbeit: 'Arbeit', urlaub: 'Urlaub', krank: 'Krank', feiertag: 'Feiertag' };
 const VORGABE = { a: { von: '09:00', bis: '17:00', pause: 30 }, b: { von: '10:00', bis: '15:00', pause: 0 } };
 
@@ -129,7 +128,7 @@ const minAusCt = ct => D.set.b.lohn ? ct / D.set.b.lohn * 60 : 0;
 const $ = id => document.getElementById(id);
 let seite = 'start', monat = iso(heute()).slice(0, 7), offen = null, ansicht = 'monate';
 let fertig = null;                       // gerade gestoppte Schicht, wird oben angezeigt
-let kalMonat = monat, wahlTage = new Set();  // Kalender: gezeigter Monat, angetippte Tage
+let kalMonat = monat, wahlTage = new Set(), allePlaene = false;  // Kalender: gezeigter Monat, angetippte Tage
 let punkt = null, zurueckZu = 'start';   // offener Punkt in den Einstellungen, Seite davor
 
 function balken(ist, grenze) {
@@ -168,11 +167,11 @@ function kopfteil(job) {
   return `${titelzeile(D.set[job].name)}
     <div class="konto"><strong class="${x.min >= 1 ? 'zuviel' : ''}">${x.min <= -1 ? '−' : ''}${std(Math.abs(x.min))} Std.</strong><p>${x.min >= 1 ? `zu viel gearbeitet, das sind ${euro(x.ct)} brutto` : x.min <= -1 ? 'im Minus' : 'zu viel gearbeitet, alles passt'}</p></div>
     ${balken(x.ist, x.grenze)}${reihe(x.zeit, vonStd(x.ist, x.grenze))}${reihe(x.geldText, x.geld)}
-    ${knoepfe(job)}
-    ${schalter(job)}`;
+    ${knoepfe(job)}`;
 }
-// An/Aus-Schalter für die Stempeluhr, auf der Job-Seite mit Erklärung, in der Übersicht klein
-const schalter = (job, klein) => `<button class="schalter${klein ? ' klein' : ''}" role="switch" aria-checked="${D.stempel[job]}" aria-label="Stempeluhr ${esc(D.set[job].name)}" data-a="stempelwahl" data-j="${job}"><span>Stempeluhr${klein ? '' : `<small>${D.stempel[job] ? 'An: Start und Stopp, auf die Minute' : 'Aus: Zeiten selbst eintragen'}</small>`}</span><i></i></button>`;
+// An/Aus-Schalter für die Stempeluhr
+const schalter = job => `<button class="zeile schalter" role="switch" aria-checked="${D.stempel[job]}" aria-label="Stempeluhr" data-a="stempelwahl" data-j="${job}"><span>Stempeluhr<small>${D.stempel[job] ? 'Start und Stopp, auf die Minute' : 'Aus, Zeiten selbst eintragen'}</small></span><i></i></button>`;
+const zettelZeile = job => `<button class="zeile" data-a="zettel" data-j="${job}"><span>Stundenzettel als PDF<small>Zum Drucken oder Verschicken</small></span><b class="leise">›</b></button>`;
 // Stempeluhr an: Start/Stopp. Aus: Eintragen.
 function knoepfe(job) {
   if (!D.stempel[job]) return `<button class="haupt" data-a="neu" data-j="${job}">Eintragen</button>`;
@@ -181,7 +180,7 @@ function knoepfe(job) {
 }
 // Eine aufklappbare Zeile, z. B. ein Monat oder eine Woche
 const gruppe = (key, erste, titel, klein, rechts, inhalt) => `<details data-k="${key}" ${offen === key || (!offen && erste) ? 'open' : ''}><summary class="zeile"><span>${titel}<small>${klein}</small></span><b>${rechts}</b></summary>${inhalt}</details>`;
-const wechsler = () => `<div class="chips wechsel">${[['monate', 'Monate'], ['wochen', 'Wochen']].map(([k, t]) => `<button data-a="ansicht" data-w="${k}" aria-pressed="${ansicht === k}">${t}</button>`).join('')}</div><p class="leise tipp">Zum Ändern oder Löschen auf einen Tag tippen.</p>`;
+const wechsler = () => `<div class="chips wechsel">${[['monate', 'Monate'], ['wochen', 'Wochen']].map(([k, t]) => `<button data-a="ansicht" data-w="${k}" aria-pressed="${ansicht === k}">${t}</button>`).join('')}</div>`;
 const rechtsText = (min, zuviel) => `${std(min)} Std.${zuviel >= 1 ? `<small class="zuviel">${std(zuviel)} zu viel</small>` : ''}`;
 const startZeile = () => `<button class="zeile" data-a="startwert"><span>Startwert<small>alles bis ${kurz(tag(D.set.a.vorBis))}</small></span><b>${std(D.set.a.vorMin)} Std.</b><em>Ändern</em></button>`;
 
@@ -252,13 +251,18 @@ function heuteKarten() {
   const erledigt = p => D.eintraege.some(e => e.job === p.job && e.datum === p.datum) || (u?.job === p.job && u.datum === p.datum) || (p.job === 'a' && s.vorMin && s.vorBis && p.datum <= s.vorBis);
   const offen = [...D.plan].sort(planReihe).filter(p => !erledigt(p)), vorbei = p => tag(p.datum) < h || (p.datum === iso(h) && minuten(p.bis) <= jetztMin());
   const alte = offen.filter(vorbei), neue = offen.filter(p => !vorbei(p));
-  for (const p of alte.slice(0, 3)) out.push(karte(p.job, wann(tag(p.datum)), D.stempel[p.job]
+  for (const p of alte.slice(0, 1)) out.push(karte(p.job, wann(tag(p.datum)) + (alte.length > 1 ? ` · noch ${alte.length - 1}` : ''), D.stempel[p.job]
     ? `<p>Wann hast du gearbeitet?</p><div class="paar"><button class="neben" data-a="plan-nein" data-id="${esc(p.id)}">Nicht gearbeitet</button><button class="haupt" data-a="plan-zeiten" data-id="${esc(p.id)}">Zeiten eintragen</button></div>`
     : `<p>Hast du so gearbeitet?</p>${reihe('Zeit', `${esc(p.von)}–${esc(p.bis)}`)}${reihe('Pause', `${+p.pause} Min.`)}<div class="paar"><button class="neben" data-a="plan-zeiten" data-id="${esc(p.id)}">Ändern</button><button class="haupt" data-a="plan-ja" data-id="${esc(p.id)}">Ja, eintragen</button></div><button class="textknopf mitte" data-a="plan-nein" data-id="${esc(p.id)}">Nicht gearbeitet</button>`));
+  if (out.length) return out[0];   // immer nur das Wichtigste zeigen
   const n = neue[0];
-  if (n && !u) out.push(karte(n.job, wann(tag(n.datum)), `<p>${n.datum === iso(h) ? 'Geplant' : 'Nächste Schicht'}: ${esc(n.von)}–${esc(n.bis)}</p>${n.datum === iso(h) && D.stempel[n.job] ? `<button class="haupt" data-a="start" data-j="${n.job}">Start</button>` : ''}`));
-  return out.join('');
+  if (!n) return '';
+  if (n.datum === iso(h) && D.stempel[n.job]) return karte(n.job, 'Heute', `<p>Geplant: ${esc(n.von)}–${esc(n.bis)}</p><button class="haupt" data-a="start" data-j="${n.job}">Start</button>`);
+  return `<button class="naechste ${n.job}" data-a="seite" data-s="k"><i></i><span>${tag(n.datum) <= h + 1 ? wann(tag(n.datum)) : fmt(tag(n.datum), { weekday: 'short', day: 'numeric', month: 'numeric' })}, ${esc(n.von)}–${esc(n.bis)}</span><b>${esc(D.set[n.job].name)}</b></button>`;
 }
+
+// Steht für diesen Job heute noch eine geplante Schicht mit Stempeluhr an? Dann ist die Start-Karte oben
+const heutePlan = job => !D.uhr && !fertig && D.stempel[job] && heuteKarten().includes(`data-a="start" data-j="${job}"`);
 
 const SEITEN = {
   start() {
@@ -272,10 +276,11 @@ const SEITEN = {
 
     ${[['a', a.min, a.ct], ['b', b.min, b.gezahlt]].map(([j, min, ct]) => {
       const x = stand(j);
-      return `<section class="job ${j}"><button class="kopf" data-a="seite" data-s="${j}"><b>${esc(D.set[j].name)}</b><span>›</span></button>
-      <div class="zahl"><strong>${std(min)} <small>Std.</small></strong><span>${euro(ct)}</span></div>
-      ${monat === jetzt ? balken(x.ist, x.grenze) + reihe(x.zeit, vonStd(x.ist, x.grenze)) + reihe('Zu viel', zuvielText(x.min, x.ct)) : ''}
-      ${schalter(j, true)}${knoepfe(j)}</section>`;
+      const oben = D.uhr?.job === j || heutePlan(j);   // Start oder Stopp steht dann schon oben
+      return `<section class="job ${j} kompakt"><button class="ueber" data-a="seite" data-s="${j}"><b>${esc(D.set[j].name)}</b><strong>${std(min)} <small>Std.</small></strong>
+        <span>${monat === jetzt && x.min >= 1 ? `<span class="zuviel">${std(x.min)} zu viel</span>` : ''}</span><span>${euro(ct)}</span></button>
+      ${monat === jetzt ? balken(x.ist, x.grenze) : ''}
+      ${monat !== jetzt || oben ? '' : D.stempel[j] ? `<button class="haupt" data-a="start" data-j="${j}">Start</button>` : `<button class="haupt" data-a="neu" data-j="${j}">Eintragen</button>`}</section>`;
     }).join('')}`;
   },
 
@@ -283,16 +288,15 @@ const SEITEN = {
     const plus = plusKonto();
     return `<div class="a">${kopfteil('a')}
     ${wechsler()}<div class="liste">${listeA() || '<p class="leer">Dein Vertrag hat noch nicht angefangen.</p>'}</div>
-    <button class="neben" data-a="zettel" data-j="a">Stundenzettel als PDF</button>
-    ${plus >= 1 || D.auszahlungen.length ? '<h2>Auszahlung</h2>' : ''}
-    ${plus >= 1 ? '<p class="leise">Nimmst du für Plusstunden frei, musst du nichts tun, das Plus sinkt von selbst.</p><button class="neben" data-a="auszahlen">Plusstunden wurden ausgezahlt</button>' : ''}
-    ${D.auszahlungen.length ? `<div class="liste" style="margin-top:12px">${D.auszahlungen.map(z => `<div class="zeile"><span>${lang(tag(z.datum))}<small>${std(z.min)} Std., ${euro(z.ct)}</small></span><button class="rot" data-a="ausz-weg" data-id="${esc(z.id)}">Löschen</button></div>`).join('')}</div>` : ''}</div>`;
+    <h2>Mehr</h2><div class="liste">${schalter('a')}${zettelZeile('a')}${plus >= 1 ? '<button class="zeile" data-a="auszahlen"><span>Plusstunden ausgezahlt<small>Nur wenn du Geld dafür bekommen hast</small></span><b class="leise">›</b></button>' : ''}</div>
+    ${D.auszahlungen.length ? '<h2>Ausgezahlt</h2>' : ''}
+    ${D.auszahlungen.length ? `<div class="liste">${D.auszahlungen.map(z => `<div class="zeile"><span>${lang(tag(z.datum))}<small>${std(z.min)} Std., ${euro(z.ct)}</small></span><button class="rot" data-a="ausz-weg" data-id="${esc(z.id)}">Löschen</button></div>`).join('')}</div>` : ''}</div>`;
   },
 
   b() {
     return `<div class="b">${kopfteil('b')}
     ${wechsler()}<div class="liste">${listeB() || '<p class="leer">Noch keine Einträge.</p>'}</div>
-    <button class="neben" data-a="zettel" data-j="b">Stundenzettel als PDF</button></div>`;
+    <h2>Mehr</h2><div class="liste">${schalter('b')}${zettelZeile('b')}</div></div>`;
   },
 
   k() {
@@ -303,7 +307,7 @@ const SEITEN = {
       return `<button data-a="tagwahl" data-d="${d}" class="${jobs.length === 2 ? 'beide' : jobs[0] || ''}${n === h ? ' heute' : ''}" aria-pressed="${wahlTage.has(d)}" aria-label="${esc(lang(n) + (text ? ', ' + text : ''))}">${i + 1}${da.length ? '<small>✓</small>' : ''}</button>`;
     };
     const gewaehlt = [...wahlTage].sort(), planbar = gewaehlt.length && gewaehlt.every(d => tag(d) >= h);
-    const kommend = [...D.plan].sort(planReihe).filter(p => tag(p.datum) >= h), neu = kommend.filter(p => !p.export);
+    const kommend = [...D.plan].sort(planReihe).filter(p => tag(p.datum) >= h && !D.eintraege.some(e => e.job === p.job && e.datum === p.datum)), zeigen = allePlaene ? kommend : kommend.slice(0, 3);
     return `${titelzeile('Kalender')}
     <div class="monat"><button data-a="kalmonat" data-k="-1" aria-label="Monat zurück">‹</button><strong>${monatName(kalMonat)}</strong><button data-a="kalmonat" data-k="1" aria-label="Monat vor">›</button></div>
     <div class="kalender">${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map(t => `<span>${t}</span>`).join('')}${'<span></span>'.repeat((erster + 3) % 7)}${Array.from({ length: tage }, (_, i) => zelle(i)).join('')}</div>
@@ -313,10 +317,8 @@ const SEITEN = {
       ${gewaehlt.length === 1 && tag(gewaehlt[0]) <= h ? `<div class="paar">${['a', 'b'].map(x => `<button class="haupt ${x}" data-a="neu" data-j="${x}" data-d="${gewaehlt[0]}">${esc(D.set[x].name)} eintragen</button>`).join('')}</div>` : ''}
       <h2>${gewaehlt.length === 1 ? lang(tag(gewaehlt[0])) : gewaehlt.length + ' Tage ausgewählt'} <button class="textknopf" data-a="abwahl">Aufheben</button></h2>
       ${(l => l.length ? `<div class="liste">${l.join('')}</div>` : '<p class="leise">Noch nichts geplant oder eingetragen.</p>')(gewaehlt.flatMap(d => [...D.plan.filter(p => p.datum === d && !D.eintraege.some(e => e.job === p.job && e.datum === d)).map(planZeile), ...D.eintraege.filter(e => e.datum === d).map(e => `<div class="${e.job}">${eintragZeile(e)}</div>`)]))}`
-      : `<p class="leise abstand">Tippe auf einen oder mehrere Tage, um Schichten zu planen.</p>
-      ${kommend.length ? `<h2>Geplant</h2><div class="liste">${kommend.slice(0, 10).map(planZeile).join('')}</div>
-        <button class="neben" data-a="kalender-export">${neu.length ? `${neu.length === 1 ? '1 neue Schicht' : neu.length + ' neue Schichten'} in iPhone-Kalender` : 'Alle nochmal in iPhone-Kalender'}</button>
-        <p class="leise abstand">Dein iPhone erinnert dich dann am Abend vorher um ${ERINNERUNG} Uhr. Änderst du hier später etwas, musst du es dort auch ändern.</p>` : ''}`}`;
+      : kommend.length ? `<h2>Als Nächstes</h2><div class="liste">${zeigen.map(planZeile).join('')}${kommend.length > 3 ? `<button class="zeile mehr" data-a="alle-plaene">${allePlaene ? 'Weniger zeigen' : `Alle ${kommend.length} zeigen`}</button>` : ''}</div>`
+      : '<p class="leise abstand">Tippe auf einen oder mehrere Tage, um Schichten zu planen.</p>'}`;
   },
 
   einst() {
@@ -490,31 +492,17 @@ function speicherePlan() {
   if (!(Number.isInteger(pause) && pause >= 0 && pause < minuten(bis) - minuten(von))) return fehler('Prüf die Pause.');
   const alt = D.plan.filter(p => p.job === P.job && P.tage.includes(p.datum)), n = P.tage.length;
   // Pro Job und Tag gibt es eine geplante Schicht, neue Zeiten ersetzen die alten
-  D.plan = D.plan.filter(p => !alt.includes(p)).concat(P.tage.map(datum => ({ id: alt.find(p => p.datum === datum)?.id || neuId(), job: P.job, datum, von, bis, pause, export: false })));
+  D.plan = D.plan.filter(p => !alt.includes(p)).concat(P.tage.map(datum => ({ id: alt.find(p => p.datum === datum)?.id || neuId(), job: P.job, datum, von, bis, pause })));
   D.planZuletzt[P.job] = { von, bis, pause }; D.planZuletzt.job = P.job;
   wahlTage.clear(); schliesse();
-  if (sichern()) toast(alt.some(p => p.export) ? 'Gespeichert. Ändere es auch im iPhone-Kalender.' : n === 1 ? 'Schicht gespeichert' : `${n} Schichten gespeichert`);
+  if (sichern()) toast(n === 1 ? 'Schicht gespeichert' : `${n} Schichten gespeichert`);
   zeige();
 }
 function planWeg(id) {
   const p = D.plan.find(x => x.id === id), alt = D.plan; if (!p) return;
   D.plan = alt.filter(x => x !== p); sichern(); zeige();
-  toast(p.export ? 'Gelöscht. Lösch sie auch im iPhone-Kalender.' : 'Schicht gelöscht', () => { D.plan = alt; sichern(); zeige(); });
+  toast('Schicht gelöscht', () => { D.plan = alt; sichern(); zeige(); });
 }
-// Kalenderdatei (.ics) mit Erinnerung am Abend vorher
-function ics(liste) {
-  const t = x => String(x).replace(/\\/g, '\\\\').replace(/([;,])/g, '\\$1').replace(/\r?\n/g, ' '), zeit = (d, u) => `${d.replace(/-/g, '')}T${u.replace(':', '')}00`;
-  const jetzt = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Meine Stunden//DE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', ...liste.flatMap(p => ['BEGIN:VEVENT', `UID:${t(p.id)}@meine-stunden`, `DTSTAMP:${jetzt}`,
-    `DTSTART:${zeit(p.datum, p.von)}`, `DTEND:${zeit(p.datum, p.bis)}`, `SUMMARY:Arbeit ${t(D.set[p.job].name)}`,
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:Arbeit ${t(D.set[p.job].name)}`, `TRIGGER:-PT${minuten(p.von) + (24 - ERINNERUNG) * 60}M`, 'END:VALARM', 'END:VEVENT']), 'END:VCALENDAR', ''].join('\r\n');
-}
-async function exportiere() {
-  const kommend = D.plan.filter(p => tag(p.datum) >= heute()).sort(planReihe), neu = kommend.filter(p => !p.export), l = neu.length ? neu : kommend;
-  if (!l.length || !await gibDatei('schichten.ics', ics(l), 'text/calendar')) return;
-  l.forEach(p => { p.export = true; }); sichern(); zeige();
-}
-
 // ----- Stundenzettel als PDF, entsteht direkt auf dem Gerät -----
 function zettelSheet(job) {
   const jetzt = iso(heute()).slice(0, 7), s = D.set.a, ms = [...new Set([...eintraege(job).map(e => e.datum.slice(0, 7)), ...(job === 'a' && s.vorMin && s.vorBis ? [s.vorBis.slice(0, 7)] : [])])].filter(m => m <= jetzt).sort().reverse();
@@ -708,7 +696,7 @@ function beispiel() {
     rein('a', mo - 7 * w, '09:00', '18:00', 60); rein('a', mo - 7 * w + 1, '09:00', w % 2 ? '18:30' : '18:00', 30); rein('a', mo - 7 * w + 3, '09:30', '18:00', 30);
     rein('b', mo - 7 * w + 5, '09:00', '16:00', 30); rein('b', mo - 7 * w + 6, '10:00', '16:00', 0); rein('b', mo - 7 * w + 2, '10:00', '15:00', 0);
   }
-  d.plan = [2, 4, 7].map((k, i) => ({ id: neuId(), job: i === 1 ? 'b' : 'a', datum: iso(h + k), von: '09:00', bis: '17:00', pause: 30, export: false }));
+  d.plan = [2, 4, 7].map((k, i) => ({ id: neuId(), job: i === 1 ? 'b' : 'a', datum: iso(h + k), von: '09:00', bis: '17:00', pause: 30 }));
   d.beispiel = true; D = d; seite = 'start'; sichern(); zeige();
 }
 function speichereEinst() {
@@ -787,6 +775,7 @@ const AKTION = {
     else { if (n < h) wahlTage.clear(); else [...wahlTage].forEach(x => { if (tag(x) < h) wahlTage.delete(x); }); wahlTage.add(d.d); }
     zeige();
   },
+  'alle-plaene'() { allePlaene = !allePlaene; zeige(); },
   abwahl() { wahlTage.clear(); zeige(); },
   planen() { const job = D.planZuletzt.job || 'a'; P = { job, tage: [...wahlTage].sort(), ...planVorgabe(job) }; planSheet(); },
   planjob(d) { P = { ...P, job: d.j, ...planVorgabe(d.j) }; planSheet(); },
@@ -800,7 +789,6 @@ const AKTION = {
     if (p.job === 'b') e.lohn = D.set.b.lohn;
     D.eintraege.push(e); sichern(); zeige(); toast(`${std(min)} Std. eingetragen`, () => { D.eintraege = D.eintraege.filter(x => x !== e); sichern(); zeige(); });
   },
-  'kalender-export': exportiere,
   zettel(d) { zettelSheet(d.j); },
   'zettel-pdf'(d) { zettelTeilen(d.j, d.m); },
   aendern(d) { oeffne(null, D.eintraege.find(e => e.id === d.id)); },

@@ -63,7 +63,7 @@ summary{list-style:none;cursor:pointer}summary::-webkit-details-marker{display:n
 .zeile>b{font-weight:600;text-align:right}
 .zeile em{font-style:normal;font-size:14px;color:var(--f);text-decoration:underline;text-underline-offset:3px}
 .tipp{margin:10px 0}
-.chips.wechsel{margin-top:30px}
+.chips.wechsel{margin:30px 0 12px}
 .unter span:last-child{text-align:right}
 .innen{background:var(--bg);margin:0 8px 8px;border-radius:12px}
 .innen .zeile+.zeile{border-top:1px solid var(--feld)}
@@ -110,14 +110,11 @@ textarea{width:100%;height:120px;margin-top:10px;border:0;border-radius:12px;bac
 .uhrzeit small{font-size:20px;font-weight:500;letter-spacing:0;color:var(--leise)}
 .textknopf{color:var(--leise);font-size:14px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .mitte{display:block;margin:6px auto -8px}
-.schalter{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin-top:14px;padding:10px 16px;border-radius:16px;background:var(--flaeche);text-align:left}
-.schalter small{display:block;color:var(--leise);font-size:14px}
 .schalter i{flex:none;position:relative;width:52px;height:32px;border-radius:16px;background:var(--feld);transition:background .15s}
 .schalter i::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:var(--text);transition:transform .15s}
 .schalter[aria-checked=true] i{background:var(--f)}
 .schalter[aria-checked=true] i::after{transform:translateX(20px);background:var(--auf)}
 
-.schalter.klein{background:none;border-radius:0;padding:4px 0;margin:10px 0 -8px;color:var(--leise);font-size:15px}
 
 /* Kalender */
 .kalender{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
@@ -131,3 +128,15 @@ textarea{width:100%;height:120px;margin-top:10px;border:0;border-radius:12px;bac
 .legende{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px}
 .legende i{width:12px;height:12px;border-radius:4px;background:var(--f)}.legende i.b,.legende span{margin-left:10px}
 h2 .textknopf{float:right;min-height:0;font-weight:400;padding:3px 0}
+
+/* Übersicht, aufgeräumt */
+.ueber{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 12px;width:100%;text-align:left}
+.ueber b{color:var(--f);font-size:17px;overflow-wrap:anywhere}
+.ueber strong{font-size:28px;line-height:1.1;letter-spacing:-.02em;font-weight:650}
+.ueber small{font-size:15px;font-weight:500;letter-spacing:0;color:var(--leise)}
+.ueber>span{font-size:15px}.ueber>span:last-child{text-align:right;color:var(--leise)}
+.kompakt .balken{height:8px;margin-top:12px}
+.naechste{display:flex;align-items:center;gap:10px;width:100%;padding:0 16px;margin-bottom:12px;border-radius:14px;background:var(--flaeche);text-align:left;font-size:15px}
+.naechste i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--f)}
+.naechste span{flex:1;white-space:nowrap}.naechste b{font-weight:500;color:var(--leise)}
+.mehr{justify-content:center;color:var(--leise);min-height:48px}
