@@ -19,6 +19,16 @@ Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTM
 - Übersicht: große Zahl = Gehalt + ausgezahlte Skischule im Monat; „noch offen“ = Wert der Plusstunden + Guthaben Job b. Kommende Monate zeigen 0, bis sie anfangen.
 - iPhone: Dateiauswahl muss fest im DOM hängen, sonst kommt kein `change`-Ereignis.
 
+## Stempeluhr und Kalender
+- `D.stempel` = Schalter pro Job. An: Start/Pause/Stopp, aus: Eintragen von Hand. `D.uhr` = laufende Uhr, nur Uhrzeiten in Minuten seit Mitternacht (App darf zu sein).
+- `D.plan` = geplante Schichten, eine pro Job und Tag. Sie zählen nie bei Stunden oder Geld, erst ein Eintrag zählt.
+- Uhr über Mitternacht: nie raten, nach dem Ende fragen.
+- Erinnerung geht nur über den iPhone-Kalender (.ics mit Alarm), weil Mitteilungen einen Server bräuchten.
+- Stunden immer als h:mm zeigen (`std`), Eingabefelder nehmen 8:43 und 8,72.
+
+## Stundenzettel (PDF)
+- `pdf()` schreibt die Datei selbst, ohne Bibliothek (A4, Helvetica, WinAnsi). Nur ein Job pro Zettel, kein Gehalt. Der Name (`D.name`) liegt nur in den Daten, nie im Code.
+
 ## Online
 GitHub Pages, Branch `main`. Commit + Push = live. Alles im Repository ist öffentlich.
 

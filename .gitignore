@@ -1,5 +1,7 @@
 # Backups und Stundenlisten nie hochladen
 stunden-backup*
 *.csv
+*.pdf
+*.ics
 desktop.ini
 Thumbs.db
