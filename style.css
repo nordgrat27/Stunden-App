@@ -140,3 +140,8 @@ h2 .textknopf{float:right;min-height:0;font-weight:400;padding:3px 0}
 .naechste i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--f)}
 .naechste span{flex:1;white-space:nowrap}.naechste b{font-weight:500;color:var(--leise)}
 .mehr{justify-content:center;color:var(--leise);min-height:48px}
+
+/* Aufteilung alt und neu */
+.teile{margin-bottom:22px}.teile .zeile{min-height:46px}.teile .ganz span,.teile .ganz b{font-weight:650}
+.teile .zeile em{text-decoration:none;margin-left:4px}
+.pfeil{color:var(--leise);font-size:22px;transform:rotate(90deg)}.teile[open] .pfeil{transform:rotate(-90deg)}

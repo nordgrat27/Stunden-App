@@ -17,6 +17,7 @@ Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTM
 - Job b (Minijob): Grenze pro Jahr in `GRENZE`. Was drüber liegt, wird Guthaben und füllt den nächsten Monat auf. Jeder Eintrag merkt sich seinen Stundenlohn.
 
 - Übersicht: große Zahl = Gehalt + ausgezahlte Skischule im Monat; „noch offen“ = Wert der Plusstunden + Guthaben Job b. Kommende Monate zeigen 0, bis sie anfangen.
+- Aufteilung alt/neu (`teileA`, `teileB`, Kasten `teile`): nur Anzeige, ändert nie Stunden oder Geld. Job a: Woche zählt zum Monat ihres Sonntags, Auszahlungen bauen die ältesten Monate zuerst ab. Job b: ältestes Guthaben wird zuerst ausgezahlt, der Balken zählt es im neuen Monat mit. `D.teileAuf` = Kasten offen oder zu.
 - iPhone: Dateiauswahl muss fest im DOM hängen, sonst kommt kein `change`-Ereignis.
 
 ## Stempeluhr und Kalender
@@ -27,7 +28,7 @@ Stunden für zwei Jobs eintragen. Kein Build, keine Pakete, kein Server: nur HTM
 - Stunden immer als h:mm zeigen (`std`), Eingabefelder nehmen 8:43 und 8,72.
 
 ## Stundenzettel (PDF)
-- `pdf()` schreibt die Datei selbst, ohne Bibliothek (A4, Helvetica, WinAnsi). Nur ein Job pro Zettel, kein Gehalt. Der Name (`D.name`) liegt nur in den Daten, nie im Code.
+- `pdf()` schreibt die Datei selbst, ohne Bibliothek (A4, Helvetica, WinAnsi). Nur ein Job pro Zettel, kein Gehalt. Job a: „aus Vormonaten“ = Endstand des letzten Zettels. Der Name (`D.name`) liegt nur in den Daten, nie im Code.
 
 ## Online
 GitHub Pages, Branch `main`. Commit + Push = live. Alles im Repository ist öffentlich.

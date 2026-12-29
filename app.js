@@ -15,7 +15,7 @@ const VORGABE = { a: { von: '09:00', bis: '17:00', pause: 30 }, b: { von: '10:00
 
 /* ---------- 2 Speicher ---------- */
 const KEY = 'stunden-app-v1';
-const leer = () => ({ v: 1, set: null, eintraege: [], auszahlungen: [], zuletzt: {}, stempel: { a: true, b: false }, uhr: null, plan: [], planZuletzt: {}, name: '', modus: 'dunkel', backup: null, backupNr: 0, beispiel: false });
+const leer = () => ({ v: 1, set: null, eintraege: [], auszahlungen: [], zuletzt: {}, stempel: { a: true, b: false }, uhr: null, plan: [], planZuletzt: {}, name: '', modus: 'dunkel', backup: null, backupNr: 0, teileAuf: false, beispiel: false });
 let D = leer();
 try { const s = localStorage.getItem(KEY); if (s) D = pruefen(JSON.parse(s)); } catch (e) { console.warn(e); }
 
@@ -36,6 +36,7 @@ function pruefen(x) {
   x.plan = Array.isArray(x.plan) ? x.plan.filter(q => q && ['a', 'b'].includes(q.job) && datum(q.datum) && uhrzeit(q.von) && uhrzeit(q.bis) && zahl(q.pause)) : [];
   x.stempel = { a: x.stempel?.a !== false, b: x.stempel?.b === true };
   x.uhr = u && ['a', 'b'].includes(u.job) && datum(u.datum) && minute(u.von) && Array.isArray(u.pausen) && u.pausen.every(q => minute(q[0]) && (q[1] === null || minute(q[1]))) ? u : null;
+  x.teileAuf = x.teileAuf === true;
   x.name = typeof x.name === 'string' ? x.name.slice(0, 60) : '';
   return { ...leer(), ...x, backupNr: Number.isSafeInteger(x.backupNr) && x.backupNr > 0 ? x.backupNr : 0 };
 }
@@ -160,13 +161,38 @@ function stand(job) {
     return { ist: w ? w.ist : 0, grenze: w ? w.soll : 0, zeit: !w ? 'Diese Woche' : w.block ? `${kurz(w.von)}–${kurz(w.bis)}` : 'Diese Woche', geldText: `Gehalt im ${monatKurz}`, geld: euro(monatA(jetzt).ct), min, ct: Math.max(0, min) / 60 * satzA() };
   }
   const m = monateB()[0], min = minAusCt(m.guthaben);
-  return { ist: m.min, grenze: minAusCt(m.grenze), zeit: monatKurz, geldText: `Geld im ${monatKurz}`, geld: `${glatt(m.gezahlt)} von ${glatt(m.grenze)} €`, min, ct: m.guthaben };
+  return { ist: m.min + minAusCt(m.vorher), grenze: minAusCt(m.grenze), zeit: monatKurz, geldText: `Geld im ${monatKurz}`, geld: `${glatt(m.gezahlt)} von ${glatt(m.grenze)} €`, min, ct: m.guthaben };
+}
+const mon = m => fmt(tag(m + '-01'), { month: 'long' }), mitVz = min => (min <= -1 ? '− ' : '+ ') + std(Math.abs(min));
+// Zieht min von den ältesten Monaten zuerst ab
+const abbauen = (teile, min) => { for (const x of teile) { const weg = Math.min(Math.max(0, x.min), min); x.min -= weg; min -= weg; } return min; };
+// JOB 1: Plusstunden nach Monat, älteste zuerst. Eine Woche zählt zu dem Monat, in dem ihr Sonntag liegt
+function teileA(bis = heute()) {
+  const m = iso(bis).slice(0, 7), nach = {};
+  for (const w of wochen(bis)) { const k = [iso(w.bis).slice(0, 7), m].sort()[0]; nach[k] = (nach[k] || 0) + w.plus; }
+  const teile = Object.keys(nach).sort().map(k => ({ m: k, min: nach[k] }));
+  abbauen(teile, summe(D.auszahlungen.filter(z => tag(z.datum) <= bis), z => z.min));
+  const alt = teile.filter(x => x.m < m && Math.abs(x.min) >= 1).map(x => ({ m: x.m, min: Math.round(x.min) }));
+  return { m, alt, neu: plusKonto(bis) - summe(alt, x => x.min) };
+}
+// JOB 2: Guthaben vom Monatsanfang nach Herkunft, ausgezahlt wird das älteste zuerst
+function teileB() {
+  const alle = monateB().reverse(), jetzt = alle.pop(); let teile = [];
+  for (const x of alle) { teile.push({ m: x.m, min: x.ct }); abbauen(teile, x.gezahlt); }
+  return { m: jetzt.m, alt: teile.map(x => ({ m: x.m, min: minAusCt(x.min) })).filter(x => x.min >= 1), neu: jetzt.min };
+}
+// Kasten zum Auf- und Zuklappen: Stunden aus Vormonaten und neue. D.teileAuf merkt sich, ob er offen ist
+function teile(job) {
+  const x = job === 'a' ? teileA() : teileB(), alt = summe(x.alt, y => y.min), ganz = alt + x.neu, z = (l, r, k = '') => `<div class="zeile ${k}"><span>${l}</span><b>${r}</b></div>`;
+  if (!x.alt.length) return '';
+  return `<details class="liste teile" data-teile ${D.teileAuf ? 'open' : ''}><summary class="zeile"><span>${x.alt.length > 1 ? 'Aus Vormonaten' : 'Aus ' + mon(x.alt[0].m)} ${alt <= -1 ? '−' : ''}${std(Math.abs(alt))}<small>Neu im ${mon(x.m)} ${mitVz(x.neu)}</small></span><b class="pfeil">›</b></summary>
+    ${x.alt.map((y, i) => z(mon(y.m), i ? mitVz(y.min) : (y.min <= -1 ? '− ' : '') + std(Math.abs(y.min)))).join('')}${z(`${mon(x.m)} <em>neu</em>`, mitVz(x.neu))}${z('Zusammen', `${ganz <= -1 ? '− ' : ''}${std(Math.abs(ganz))} Std.`, 'ganz')}</details>`;
 }
 function kopfteil(job) {
   const x = stand(job);
   return `${titelzeile(D.set[job].name)}
     <div class="konto"><strong class="${x.min >= 1 ? 'zuviel' : ''}">${x.min <= -1 ? '−' : ''}${std(Math.abs(x.min))} Std.</strong><p>${x.min >= 1 ? `zu viel gearbeitet, das sind ${euro(x.ct)} brutto` : x.min <= -1 ? 'im Minus' : 'zu viel gearbeitet, alles passt'}</p></div>
-    ${balken(x.ist, x.grenze)}${reihe(x.zeit, vonStd(x.ist, x.grenze))}${reihe(x.geldText, x.geld)}
+    ${teile(job)}${balken(x.ist, x.grenze)}${reihe(x.zeit, vonStd(x.ist, x.grenze))}${reihe(x.geldText, x.geld)}
     ${knoepfe(job)}`;
 }
 // An/Aus-Schalter für die Stempeluhr
@@ -520,7 +546,16 @@ function zettelDaten(job, m) {
   const tage = new Set(imMonat(eintraege(job), m).map(e => e.datum)).size;
   if (job === 'a' && s.vorMin && s.vorBis?.startsWith(m)) zeilen.unshift([`bis ${kurz(tag(s.vorBis))}`, 'zusammengefasst', '', zeigt(s.vorMin)]);
   const min = job === 'a' ? monatA(m).min : monatB(m).min, extra = [];
-  if (job === 'a') { const plus = halb(plusKonto(stand)); if (plus >= 1) extra.push([`Überstunden insgesamt, Stand ${kurzJahr(stand)}`, zeigt(plus), true]); }
+  if (job === 'a') {
+    // Vorher = Endstand vom letzten Zettel, damit die Zettel zusammenpassen
+    const bis = tag(m + '-01') - 1, plus = halb(plusKonto(stand)), vorher = halb(plusKonto(bis)), weg = halb(summe(imMonat(D.auszahlungen, m), z => z.min));
+    const neu = plus + weg - vorher, vz = (min, v = '+') => (min < 0 ? '– ' : v + ' ') + zeigt(Math.abs(min));
+    if (plus >= 1 || (plus === 0 && vorher >= 1)) {
+      if (vorher) extra.push([`Überstunden aus ${teileA(bis).alt.length ? 'Vormonaten' : mon(monatPlus(m, -1))}`, vz(vorher)], [`Neu im ${mon(m)}`, vz(neu)]);
+      if (weg) extra.push(['Davon ausgezahlt', '– ' + zeigt(weg)]);
+      extra.push([`Überstunden insgesamt, Stand ${kurzJahr(stand)}`, zeigt(plus), true]);
+    }
+  }
   else {
     const x = monatB(m), vorher = halb(minAusCt(x.vorher)), offenMin = halb(minAusCt(x.guthaben));
     const raus = min + vorher - offenMin;   // so geht die Rechnung auf dem Zettel immer genau auf
@@ -814,7 +849,9 @@ document.addEventListener('click', ev => {
   const el = ev.target.closest('[data-a]'); if (el) AKTION[el.dataset.a](el.dataset, el);
 });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('sheet').hidden) schliesse(); });
-document.addEventListener('toggle', ev => { if (ev.target.open && ev.target.dataset?.k) offen = ev.target.dataset.k; }, true);
+document.addEventListener('toggle', ev => {
+  if (ev.target.isConnected && ev.target.matches?.('.teile') && ev.target.open !== D.teileAuf) { D.teileAuf = ev.target.open; sichern(); }
+  if (ev.target.open && ev.target.dataset?.k) offen = ev.target.dataset.k; }, true);
 document.addEventListener('input', ev => {
   const feld = { fDatum: 'datum', fVon: 'von', fBis: 'bis', fStd: 'std' }[ev.target.id];
   if (feld && F) { F[feld] = ev.target.value; rechne(); }
